@@ -115,6 +115,31 @@ export function predictLanding(plane, wind) {
   return { s: p.s, x: p.x, flightTime: p.age };
 }
 
+// The full predicted arc, sampled for drawing: same integrator, so the
+// dashed line the player aims with is the path the parcel will take.
+export function predictPath(plane, wind) {
+  const p = makeParcel(plane);
+  const pts = [{ s: p.s, x: p.x, alt: p.alt }];
+  let guard = 0;
+  while (!p.landed && guard++ < 4000) {
+    stepParcel(p, wind, 1 / 30);
+    if (guard % 3 === 0 || p.landed) pts.push({ s: p.s, x: p.x, alt: p.alt });
+  }
+  return pts;
+}
+
+// Where will a parcel already in the air come down? (arc continues from it)
+export function predictParcel(p0, wind) {
+  const p = { ...p0, trail: [] };
+  const pts = [{ s: p.s, x: p.x, alt: p.alt }];
+  let guard = 0;
+  while (!p.landed && guard++ < 4000) {
+    stepParcel(p, wind, 1 / 30);
+    if (guard % 3 === 0 || p.landed) pts.push({ s: p.s, x: p.x, alt: p.alt });
+  }
+  return { s: p.s, x: p.x, flightTime: p.age, path: pts };
+}
+
 // --- judging --------------------------------------------------------------
 export function judgeDrop(distance, dropAlt) {
   let band, points;

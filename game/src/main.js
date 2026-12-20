@@ -2,7 +2,7 @@
 // that flies the screenshot states through the real simulation.
 import {
   ROUTES, RUNWAY_S, PARCELS_PER_ROUTE,
-  makeParcel, stepParcel, predictLanding, judgeDrop, judgeTouchdown,
+  makeParcel, stepParcel, predictLanding, predictPath, predictParcel, judgeDrop, judgeTouchdown,
 } from './logic.js';
 import { createRenderer, W, H } from './render.js';
 
@@ -127,8 +127,16 @@ function step(dt) {
     }
   }
 
-  // lead ring: honest prediction from the same integrator
-  st.lead = predictLanding(pl, r.wind);
+  // lead ring + arc: honest prediction from the same integrator. While a
+  // parcel is falling the arc continues from the parcel itself.
+  const falling = st.parcels.find((p) => !p.landed);
+  if (falling) {
+    const pred = predictParcel(falling, r.wind);
+    st.lead = pred; st.leadPath = pred.path; st.leadFromParcel = true;
+  } else {
+    st.lead = predictLanding(pl, r.wind);
+    st.leadPath = predictPath(pl, r.wind); st.leadFromParcel = false;
+  }
   if (st.phase === 'drop') {
     const zone = r.zones[st.zoneIndex];
     st.leadDist = Math.hypot(st.lead.s - zone.s, st.lead.x - zone.x);
@@ -144,6 +152,15 @@ function step(dt) {
   }
 
   if (st.screen !== 'fly') return;
+  if (st.phase === 'landed') {
+    pl.speed = Math.max(0, pl.speed - 11 * dt);
+    pl.alt = 6; pl.climb = 0;
+    if (st.time - st.landedAt > 2.4) {
+      if (st.delivered === 0) finishMission(false, 'Home safe — but every parcel missed.');
+      else finishMission(true, `${st.delivered} of 3 parcels delivered. Tea is on.`);
+    }
+    return;
+  }
   st.fuel -= dt;
   if (st.fuel <= 0) { finishMission(false, 'Out of fuel over the bay.'); return; }
 
@@ -155,8 +172,9 @@ function step(dt) {
       if (t.ok) {
         st.score += t.bonus;
         st.touchdownLine = `${t.reason} +${t.bonus}`;
-        if (st.delivered === 0) finishMission(false, 'Home safe — but every parcel missed.');
-        else finishMission(true, `${st.delivered} of 3 parcels delivered. Tea is on.`);
+        st.phase = 'landed'; st.landedAt = st.time;
+        pl.alt = 6; pl.climb = 0;
+        say(t.reason, `+${t.bonus} · home strip`, '#a8ffc0');
       } else {
         st.hull -= 46;
         pl.alt = 26; pl.climb = 9; pl.speed = Math.max(30, pl.speed);
@@ -193,6 +211,8 @@ function autopilot(dt) {
     const dist = Math.hypot(lead.s - zone.s, lead.x - zone.x);
     const parcelAirborne = st.parcels.some((p) => !p.landed);
     if (dist < 26 && st.parcelsLeft > 0 && st.cooldown <= 0 && pl.s < zone.s && !parcelAirborne) dropParcel();
+  } else if (st.phase === 'landed') {
+    targetX = pl.x; targetAlt = 6; targetSpeed = 0;
   } else {
     targetX = 0;
     const distHome = RUNWAY_S - pl.s;
@@ -257,12 +277,30 @@ if (shot) {
     st.screen = 'routes';
   } else if (shot === 'cover') {
     startRun(0);
-    // fly until the second parcel has just left the bay, canopy open
+    // second delivery: chase aim frame, arc running to the double ring
     let guard = 0;
     while (guard++ < 60 * 240) {
       autopilot(dt);
-      const flying = st.parcels.filter((p) => !p.landed);
-      if (st.dropsDone >= 1 && flying.length && flying[0].age > 3.15) break;
+      const zone = ROUTES[0].zones[st.zoneIndex];
+      const flying = st.parcels.some((p) => !p.landed);
+      if (st.dropsDone >= 1 && !flying && zone.s - st.plane.s < 780) break;
+      if (st.screen === 'end') break;
+    }
+  } else if (shot === 'wind') {
+    startRun(3); // Indigo Strait: strongest crosswind, different palette
+    let guard = 0;
+    while (guard++ < 60 * 240) {
+      autopilot(dt);
+      const zone = ROUTES[3].zones[st.zoneIndex];
+      if (zone.s - st.plane.s < 760 && st.parcelsLeft === 3 && st.leadDist > 55) break;
+      if (st.screen === 'end') break;
+    }
+  } else if (shot === 'land') {
+    startRun(0);
+    let guard = 0;
+    while (guard++ < 60 * 420) {
+      autopilot(dt);
+      if (st.phase === 'landed' && st.time - st.landedAt > 0.45) break;
       if (st.screen === 'end') break;
     }
   } else if (shot === 'end') {
