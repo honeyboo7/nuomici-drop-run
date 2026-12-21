@@ -9,8 +9,8 @@ export const PARCELS_PER_ROUTE = 3;
 export const ROUTES = [
   {
     name: 'Apricot Bay', heading: 42, wind: 3.2,
-    sky: ['#2e2a5e', '#7a4a7e', '#e8836b', '#ffc98a'], sea: ['#274b73', '#17365c'],
-    sun: '#ffd9a0', land: '#3f7d5a', landHi: '#67a86b', sand: '#f2d5a0',
+    sky: ['#4a3f8f', '#b05f8e', '#f59a6b', '#ffd9a0'], sea: ['#2e7d9b', '#1d5a7d'],
+    sun: '#ffd9a0', land: '#4c9a63', landHi: '#7cc47c', sand: '#f2d5a0',
     zones: [
       { island: 'Pudding Isle', s: 950, x: -90, r: 210 },
       { island: 'Lantern Rock', s: 2150, x: 110, r: 190, lighthouse: true },
@@ -19,8 +19,8 @@ export const ROUTES = [
   },
   {
     name: 'Violet Fjord', heading: 118, wind: -4.6,
-    sky: ['#241f52', '#5b3a7d', '#c65d8f', '#ffb08a'], sea: ['#223f6e', '#142c52'],
-    sun: '#ffc4a3', land: '#35685c', landHi: '#57997a', sand: '#e8cfa4',
+    sky: ['#3d3485', '#8a529e', '#e07fa5', '#ffc9a3'], sea: ['#2a6f96', '#1a4f78'],
+    sun: '#ffc4a3', land: '#43917a', landHi: '#6fbb8f', sand: '#e8cfa4',
     zones: [
       { island: 'Plum Holm', s: 900, x: 120, r: 200 },
       { island: 'Beacon Skerry', s: 2100, x: -120, r: 180, lighthouse: true },
@@ -29,8 +29,8 @@ export const ROUTES = [
   },
   {
     name: 'Peach Lagoon', heading: 205, wind: 5.4,
-    sky: ['#3a2a63', '#96507c', '#f08a6d', '#ffd29b'], sea: ['#2b5a7d', '#1a4066'],
-    sun: '#ffe3ae', land: '#4c8a58', landHi: '#7cb56a', sand: '#f6ddae',
+    sky: ['#5a418f', '#c06a96', '#f79c72', '#ffe0ae'], sea: ['#35879f', '#226487'],
+    sun: '#ffe3ae', land: '#5da463', landHi: '#93cc7d', sand: '#f6ddae',
     zones: [
       { island: 'Peach Atoll', s: 1000, x: -60, r: 230 },
       { island: 'Coral Post', s: 2200, x: 90, r: 185, lighthouse: true },
@@ -39,8 +39,8 @@ export const ROUTES = [
   },
   {
     name: 'Indigo Strait', heading: 286, wind: -6.2,
-    sky: ['#1d1c4a', '#463a75', '#9a5b8f', '#f2a488'], sea: ['#1e3a66', '#10264a'],
-    sun: '#ffbe96', land: '#2f6257', landHi: '#4c8f6f', sand: '#dfc69c',
+    sky: ['#2f2c6e', '#6f549c', '#c47ba6', '#ffbfa0'], sea: ['#256b8f', '#174e73'],
+    sun: '#ffbe96', land: '#3d8570', landHi: '#63ad84', sand: '#dfc69c',
     zones: [
       { island: 'Inkwell Isle', s: 920, x: 80, r: 195 },
       { island: 'Signal Rock', s: 2080, x: -90, r: 175, lighthouse: true },
@@ -49,8 +49,8 @@ export const ROUTES = [
   },
   {
     name: 'Rosewater Coast', heading: 164, wind: 2.4,
-    sky: ['#40265e', '#a34f7d', '#ef7f7a', '#ffcf9e'], sea: ['#33547f', '#1f3a63'],
-    sun: '#ffe0b0', land: '#55855a', landHi: '#86b96e', sand: '#f8e2b2',
+    sky: ['#5f3a85', '#c96497', '#f78f7d', '#ffdfb0'], sea: ['#3d84a8', '#276a8f'],
+    sun: '#ffe0b0', land: '#69a368', landHi: '#9ccb80', sand: '#f8e2b2',
     zones: [
       { island: 'Rose Holm', s: 980, x: -120, r: 215 },
       { island: 'Petal Light', s: 2180, x: 70, r: 190, lighthouse: true },
@@ -59,8 +59,8 @@ export const ROUTES = [
   },
   {
     name: 'Amber Channel', heading: 331, wind: -3.8,
-    sky: ['#33245c', '#7d4472', '#dd7a63', '#ffca8f'], sea: ['#2a4a74', '#18335c'],
-    sun: '#ffd6a2', land: '#477a52', landHi: '#74a964', sand: '#f0d6a4',
+    sky: ['#4f367f', '#a95f92', '#ef8a6d', '#ffdca6'], sea: ['#2f7a9e', '#1f5c82'],
+    sun: '#ffd6a2', land: '#5c9a63', landHi: '#8cc47e', sand: '#f0d6a4',
     zones: [
       { island: 'Amber Cay', s: 940, x: 50, r: 205 },
       { island: 'Honey Beacon', s: 2120, x: -70, r: 185, lighthouse: true },

@@ -283,18 +283,19 @@ if (shot) {
       autopilot(dt);
       const zone = ROUTES[0].zones[st.zoneIndex];
       const falling = st.parcels.find((p) => !p.landed && p.zone === st.zoneIndex);
-      if (st.dropsDone >= 1 && falling && falling.open >= 1 && zone.s - st.plane.s < 300) break;
+      if (st.dropsDone >= 1 && falling && falling.open >= 1 && zone.s - st.plane.s < 205) break;
       if (st.screen === 'end') break;
     }
   } else if (shot === 'wind') {
-    startRun(3); // Indigo Strait: strongest crosswind, different palette
+    startRun(0); // same run as cover: third drop, Mochi Village rooftops
     st.cruiseAlt = 25; // rooftop-skimming low pass, unlike the cover frame
     let guard = 0;
-    while (guard++ < 60 * 240) {
+    while (guard++ < 60 * 360) {
       autopilot(dt);
-      const zone = ROUTES[3].zones[st.zoneIndex];
-      const falling = st.parcels.find((p) => !p.landed);
-      if (zone.s - st.plane.s < 95 && st.plane.alt < 34 && falling && falling.open >= 1) break;
+      const zone = ROUTES[0].zones[st.zoneIndex];
+      const falling = st.parcels.find((p) => !p.landed && p.zone === st.zoneIndex);
+      if (st.zoneIndex === 2 && st.dropsDone >= 2 && zone.s - st.plane.s < 125
+        && st.plane.alt < 34 && falling && falling.open >= 1) break;
       if (st.screen === 'end') break;
     }
   } else if (shot === 'land') {

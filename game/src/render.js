@@ -6,7 +6,7 @@
 import { ROUTES, RUNWAY_S, LOW_PASS_ALT, seeded } from './logic.js';
 
 export const W = 1280, H = 720;
-const HORIZON = 298;
+const HORIZON = 168; // top ~23%: sea is a mid band, terrain fills below
 const SUN_X = 352;
 
 function hexRgb(h) {
@@ -30,7 +30,7 @@ function makeFinish() {
   const g = c.getContext('2d');
   const vg = g.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, H * 0.95);
   vg.addColorStop(0, 'rgba(20,8,32,0)');
-  vg.addColorStop(1, 'rgba(20,8,32,0.34)');
+  vg.addColorStop(1, 'rgba(20,8,32,0.15)');
   g.fillStyle = vg;
   g.fillRect(0, 0, W, H);
   const rnd = seeded(777);
@@ -50,31 +50,32 @@ export function createRenderer(canvas) {
   // Chase geometry: camera behind/above the tail, world receding to the
   // horizon. Ground ahead sits above the plane in frame; near ground
   // sweeps past below it. Plane anchor is lower-third (PLANE_Y).
-  const PLANE_Y = 536;
-  const PLANE_X = W / 2 - 168;
+  const PLANE_Y = 512;
+  let horizonY = HORIZON; // dips when skimming low: camera drops with the plane
+  const PLANE_X = W / 2 - 96;
   function project(st, s, x, alt) {
     const dz = s - st.plane.s;
     const scale = 880 / (Math.max(dz, -160) + 430);
     const camAlt = st.plane.alt + 26;
     return {
       x: W / 2 + (x - st.plane.x) * scale * 1.38,
-      y: HORIZON + (camAlt - alt) * scale * 1.58 - st.plane.pitchVis * 20,
+      y: horizonY + (camAlt - alt) * scale * 1.58 - st.plane.pitchVis * 20,
       scale, dz,
     };
   }
 
   function skyAndSea(st) {
     const r = ROUTES[st.route];
-    const sky = ctx.createLinearGradient(0, 0, 0, HORIZON + 30);
+    const sky = ctx.createLinearGradient(0, 0, 0, horizonY + 30);
     sky.addColorStop(0, r.sky[0]);
     sky.addColorStop(0.45, r.sky[1]);
     sky.addColorStop(0.78, r.sky[2]);
     sky.addColorStop(1, r.sky[3]);
     ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, W, HORIZON + 30);
+    ctx.fillRect(0, 0, W, horizonY + 30);
 
     // sun: low, left of centre, the one light source
-    const sunY = HORIZON - 58;
+    const sunY = horizonY - 58;
     const glow = ctx.createRadialGradient(SUN_X, sunY, 4, SUN_X, sunY, 300);
     glow.addColorStop(0, rgba(r.sun, 0.95));
     glow.addColorStop(0.16, rgba(r.sun, 0.55));
@@ -102,7 +103,7 @@ export function createRenderer(canvas) {
     }
 
     // far headlands: silhouettes already most of the way to sky colour
-    for (const [layer, base, amp, tone] of [[0, HORIZON + 4, 74, 0.72], [1, HORIZON + 8, 44, 0.5]]) {
+    for (const [layer, base, amp, tone] of [[0, horizonY + 4, 74, 0.72], [1, horizonY + 8, 44, 0.5]]) {
       const rr = seeded(900 + layer * 37 + st.route);
       ctx.fillStyle = mix(r.sky[0], r.sky[3], 1 - tone);
       ctx.globalAlpha = 0.85;
@@ -122,12 +123,12 @@ export function createRenderer(canvas) {
     }
 
     // sea
-    const sea = ctx.createLinearGradient(0, HORIZON, 0, H);
+    const sea = ctx.createLinearGradient(0, horizonY, 0, H);
     sea.addColorStop(0, mix(r.sea[0], r.sky[3], 0.38));
     sea.addColorStop(0.25, r.sea[0]);
     sea.addColorStop(1, r.sea[1]);
     ctx.fillStyle = sea;
-    ctx.fillRect(0, HORIZON, W, H - HORIZON);
+    ctx.fillRect(0, horizonY, W, H - horizonY);
 
     // glitter path toward the sun: seeded short strokes, longer and
     // brighter nearer the viewer, batched into two paths.
@@ -137,7 +138,7 @@ export function createRenderer(canvas) {
       ctx.beginPath();
       for (let i = 0; i < count; i++) {
         const t = Math.pow(gr(), 1.6);
-        const y = HORIZON + 6 + t * (H - HORIZON - 16);
+        const y = horizonY + 6 + t * (H - horizonY - 16);
         const drift = ((st.time * (6 + t * 26) + gr() * 40) % 46) - 23;
         const cx = SUN_X + (gr() - 0.5) * 2 * (34 + t * 330) * spread + drift * t;
         const len = 4 + t * 34 * (0.5 + gr());
@@ -274,7 +275,12 @@ export function createRenderer(canvas) {
     const m0 = project(st, isl.s - 170, isl.x, 0), m1 = project(st, isl.s + 170, isl.x, 0);
     ctx.moveTo(m0.x, m0.y); ctx.lineTo(m1.x, m1.y); ctx.stroke();
     ctx.setLineDash([]);
-    // edge lights (glow budget: runway)
+    drawRunwayLights(st, isl);
+  }
+
+  function drawRunwayLights(st, isl) {
+    // edge lights (glow budget: runway) — drawn again after the dusk
+    // grade so they stay bright as the light deepens
     ctx.save();
     ctx.shadowColor = '#ffd98a'; ctx.shadowBlur = 12;
     ctx.fillStyle = '#ffe6ae';
@@ -290,7 +296,7 @@ export function createRenderer(canvas) {
   function drawZone(st, zone, active, done) {
     const c = project(st, zone.s, zone.x, 0);
     if (c.dz < -170 || c.dz > 3200) return;
-    const rx = Math.min(150, Math.max(8, 46 * c.scale * 1.38));
+    const rx = Math.min(168, Math.max(8, 52 * c.scale * 1.38));
     const ry = rx * 0.3;
     if (active) {
       const pulse = 1 + Math.sin(st.time * 3.2) * 0.07;
@@ -298,13 +304,13 @@ export function createRenderer(canvas) {
       const top = project(st, zone.s, zone.x, 120);
       const pillar = ctx.createLinearGradient(0, top.y, 0, c.y);
       pillar.addColorStop(0, 'rgba(255,205,110,0)');
-      pillar.addColorStop(1, 'rgba(255,205,110,0.20)');
+      pillar.addColorStop(1, 'rgba(255,205,110,0.34)');
       ctx.fillStyle = pillar;
       ctx.fillRect(c.x - rx * 0.26, top.y, rx * 0.52, c.y - top.y);
       ctx.save();
       ctx.shadowColor = '#ffcf6e'; ctx.shadowBlur = 30;
       ctx.strokeStyle = '#ffd873';
-      ctx.lineWidth = Math.max(2, 5 * c.scale);
+      ctx.lineWidth = Math.max(3, 7 * c.scale);
       ctx.beginPath(); ctx.ellipse(c.x, c.y, rx * pulse, ry * pulse, 0, 0, 7); ctx.stroke();
       ctx.strokeStyle = 'rgba(255,244,205,0.95)';
       ctx.lineWidth = Math.max(1.2, 2.4 * c.scale);
@@ -338,13 +344,13 @@ export function createRenderer(canvas) {
     if (!st.leadFromParcel && st.parcelsLeft <= 0) return;
     const r = ROUTES[st.route];
     const p = project(st, st.lead.s, st.lead.x, 0);
-    const rx = Math.min(128, Math.max(12, 34 * p.scale * 1.38)), ry = rx * 0.32;
+    const rx = Math.min(148, Math.max(12, 40 * p.scale * 1.38)), ry = rx * 0.32;
     const good = st.leadDist <= 80;
     // predicted arc: belly (or the falling parcel) -> lead ring, thick
     // high-contrast dashes, the one focal line in the frame
     const pts = (st.leadPath || []).map((q) => project(st, q.s, q.x, q.alt));
     if (pts.length > 1) {
-      const start = st.leadFromParcel ? pts[0] : { x: PLANE_X, y: PLANE_Y + 22 };
+      const start = st.leadFromParcel ? { x: pts[0].x, y: pts[0].y - 20 } : { x: PLANE_X, y: PLANE_Y + 22 };
       const line = [start, ...pts.slice(st.leadFromParcel ? 1 : 0)];
       for (const [col, wdt] of [['rgba(16,22,52,0.85)', 9], [good ? '#8dffab' : '#7deaff', 5.4]]) {
         ctx.strokeStyle = col; ctx.lineWidth = wdt; ctx.lineCap = 'round';
@@ -404,7 +410,8 @@ export function createRenderer(canvas) {
 
   function drawParcel(st, p) {
     const pr = project(st, p.s, p.x, p.alt);
-    const size = Math.max(11, Math.min(37, 30 * pr.scale));
+    pr.y -= 20; // breathing room: canopy clears the ring top in frame
+    const size = Math.max(11, Math.min(54, 42 * pr.scale)); // canopy ~10% of frame width
     // trail arc
     if (p.trail.length > 1) {
       ctx.strokeStyle = 'rgba(255,240,215,0.6)';
@@ -452,13 +459,13 @@ export function createRenderer(canvas) {
       }
       ctx.restore();
       // thin dark outline so the canopy edge survives the light pillar
-      ctx.strokeStyle = 'rgba(96,42,64,0.6)';
-      ctx.lineWidth = Math.max(1.4, size * 0.07);
+      ctx.strokeStyle = 'rgba(84,34,56,0.88)';
+      ctx.lineWidth = Math.max(1.8, size * 0.09);
       ctx.beginPath();
       ctx.ellipse(pr.x, cy + ch * 0.46, cw / 2, ch, 0, Math.PI, Math.PI * 2);
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,214,170,0.95)';
-      ctx.lineWidth = Math.max(1.4, size * 0.1);
+      ctx.strokeStyle = 'rgba(255,236,200,1)';
+      ctx.lineWidth = Math.max(2, size * 0.13);
       ctx.beginPath();
       ctx.ellipse(pr.x, cy + ch * 0.46, cw / 2, ch, 0, Math.PI * 1.02, Math.PI * 1.42);
       ctx.stroke();
@@ -511,8 +518,8 @@ export function createRenderer(canvas) {
     // the pink fin + stabiliser are nearest the camera at the bottom.
     ctx.save();
     ctx.translate(PLANE_X, PLANE_Y + Math.sin(st.time * 1.6) * 3 - pl.pitchVis * 14);
-    ctx.scale(0.68, 0.68);
-    ctx.rotate(pl.bank * 0.3);
+    ctx.scale(0.9, 0.9); // wingspan ~35% of frame width
+    ctx.rotate(pl.bank * 0.3 - 0.11); // gentle bank, right wing lifted clear of the ring
 
     // main wing, swept: roots forward (up-frame), tips back toward camera
     const wing = ctx.createLinearGradient(-250, 0, 250, 0);
@@ -691,10 +698,17 @@ export function createRenderer(canvas) {
       ctx.fillStyle = inWindow ? '#8dffab' : '#fff3df';
       ctx.shadowColor = 'rgba(30,10,40,0.9)'; ctx.shadowBlur = 10;
       ctx.fillText(inWindow ? 'DROP WINDOW — RELEASE NOW' : `${dist}m TO DROP ZONE`, W / 2, 52);
-      if (pl.alt < LOW_PASS_ALT && st.parcelsLeft > 0) {
-        ctx.font = '900 27px system-ui, sans-serif';
+      if (pl.alt < LOW_PASS_ALT) { // lit whenever low, incl. parcel already away
+        ctx.font = '900 33px system-ui, sans-serif';
+        const lw = ctx.measureText('LOW PASS ×2').width + 34;
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = 'rgba(90,52,8,0.55)';
+        ctx.beginPath(); ctx.roundRect(W / 2 - lw / 2, 60, lw, 42, 21); ctx.fill();
+        ctx.strokeStyle = '#ffe08a'; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.roundRect(W / 2 - lw / 2, 60, lw, 42, 21); ctx.stroke();
         ctx.fillStyle = '#ffe08a';
-        ctx.fillText('LOW PASS ×2', W / 2, 88);
+        ctx.shadowColor = 'rgba(255,190,80,0.9)'; ctx.shadowBlur = 14;
+        ctx.fillText('LOW PASS ×2', W / 2, 92);
       }
       ctx.shadowBlur = 0;
     } else if (st.phase === 'return') {
@@ -707,7 +721,7 @@ export function createRenderer(canvas) {
     }
     // compass strip, <=8% of frame height
     ctx.save();
-    ctx.beginPath(); ctx.rect(W / 2 - 230, 96, 460, 30); ctx.clip();
+    ctx.beginPath(); ctx.rect(W / 2 - 230, 108, 460, 30); ctx.clip();
     ctx.font = '800 16px system-ui, sans-serif';
     for (let d = -60; d <= 60; d += 15) {
       const tick = Math.round(st.heading / 15) * 15 + d;
@@ -715,14 +729,14 @@ export function createRenderer(canvas) {
       // ▼ at centre reads exactly st.heading: tick offset from heading
       const x = W / 2 + (tick - st.heading) * 3.4;
       ctx.strokeStyle = 'rgba(255,240,220,0.75)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(x, 100); ctx.lineTo(x, 110); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, 112); ctx.lineTo(x, 122); ctx.stroke();
       ctx.fillStyle = 'rgba(255,240,220,0.92)';
-      if (x > W / 2 - 204 && x < W / 2 + 204) ctx.fillText(String(hdg).padStart(3, '0'), x, 124);
+      if (x > W / 2 - 204 && x < W / 2 + 204) ctx.fillText(String(hdg).padStart(3, '0'), x, 136);
     }
     ctx.restore();
     ctx.fillStyle = '#ffe08a';
     ctx.beginPath();
-    ctx.moveTo(W / 2 - 7, 94); ctx.lineTo(W / 2 + 7, 94); ctx.lineTo(W / 2, 104);
+    ctx.moveTo(W / 2 - 7, 106); ctx.lineTo(W / 2 + 7, 106); ctx.lineTo(W / 2, 116);
     ctx.closePath(); ctx.fill();
 
     // instrument strip: altitude, speed, heading always lit together
@@ -816,19 +830,47 @@ export function createRenderer(canvas) {
     // near shore wedges sweeping in at the bottom corners
     for (const side of [-1, 1]) {
       const off = ((st.plane.s * 0.9) % 520);
-      ctx.fillStyle = mix(r.land, '#1c2c50', 0.35);
+      ctx.fillStyle = mix(r.land, '#ffe0b0', 0.12);
       ctx.beginPath();
       ctx.moveTo(side < 0 ? 0 : W, H);
-      ctx.lineTo(side < 0 ? 0 : W, H - 120 - (side < 0 ? off * 0.05 : 26));
+      ctx.lineTo(side < 0 ? 0 : W, H - 168 - (side < 0 ? off * 0.05 : 26));
       ctx.quadraticCurveTo(W / 2 + side * 330, H - 64, W / 2 + side * 470, H);
       ctx.closePath(); ctx.fill();
-      ctx.fillStyle = mix(r.sand, '#1c2c50', 0.3);
+      ctx.fillStyle = mix(r.sand, '#fff0d0', 0.15);
       ctx.beginPath();
-      ctx.moveTo(side < 0 ? 0 : W, H - 118 - (side < 0 ? off * 0.05 : 26));
+      ctx.moveTo(side < 0 ? 0 : W, H - 166 - (side < 0 ? off * 0.05 : 26));
       ctx.quadraticCurveTo(W / 2 + side * 330, H - 62, W / 2 + side * 470, H - 4);
       ctx.lineTo(W / 2 + side * 470, H);
       ctx.quadraticCurveTo(W / 2 + side * 320, H - 46, side < 0 ? 0 : W, H - 96);
       ctx.closePath(); ctx.fill();
+    }
+  }
+
+  // Rooftops streaking past the bottom corners on a low pass: the
+  // 25 m skim reads in the foreground, not just on the altimeter.
+  function drawLowRooftops(st) {
+    if (st.screen !== 'fly' || st.phase !== 'drop' || st.plane.alt >= 40) return;
+    const slide = (st.plane.s * 2.6) % 340;
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 2; i++) {
+        const w = 190 - i * 46, h = 96 - i * 22;
+        const cx = side < 0 ? -30 + i * 196 - slide * 0.35 : W + 30 - i * 196 + slide * 0.35;
+        const baseY = H + 14 - i * 34;
+        const topY = baseY - h;
+        ctx.fillStyle = i ? '#f3e3c8' : '#fff1dd';
+        ctx.fillRect(cx - w / 2, topY + h * 0.34, w, h * 0.66);
+        ctx.fillStyle = i ? '#a84a3c' : '#b5503f';
+        ctx.beginPath();
+        ctx.moveTo(cx - w * 0.58, topY + h * 0.38);
+        ctx.lineTo(cx, topY);
+        ctx.lineTo(cx + w * 0.58, topY + h * 0.38);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(255,205,110,0.95)';
+        ctx.shadowColor = '#ffcf6e'; ctx.shadowBlur = 12;
+        ctx.fillRect(cx - w * 0.26, topY + h * 0.52, w * 0.17, h * 0.24);
+        ctx.fillRect(cx + w * 0.1, topY + h * 0.52, w * 0.17, h * 0.24);
+        ctx.shadowBlur = 0;
+      }
     }
   }
 
@@ -893,6 +935,10 @@ export function createRenderer(canvas) {
   }
 
   function drawWorld(st) {
+    // low skim: camera drops ~10% with the plane, horizon sinks,
+    // island and rooftops loom larger in the lower frame
+    horizonY = HORIZON + (st.screen === 'fly' && st.phase === 'drop' && st.plane.alt < 40
+      ? (40 - st.plane.alt) * 0.6 : 0);
     skyAndSea(st);
     const r = ROUTES[st.route];
     const items = r.zones.map((z, i) => ({ isl: z, seed: 11 + i * 7 + st.route * 3, runway: false, zone: i }));
@@ -918,6 +964,7 @@ export function createRenderer(canvas) {
       }
     }
     drawForeground(st);
+    drawLowRooftops(st);
     // speed streaks at the frame edges
     ctx.strokeStyle = 'rgba(255,240,220,0.35)'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
     const sr = seeded(99);
@@ -926,6 +973,23 @@ export function createRenderer(canvas) {
       const y = 330 + ((sr() * 340 + st.time * (180 + sr() * 160)) % 340);
       const x = W / 2 + side * (430 + sr() * 190);
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + side * 14, y + 34); ctx.stroke();
+    }
+    // dusk deepens monotonically across the run: gold at the second
+    // drop, deeper at the third, deepest on the home strip. Grade is
+    // stronger toward the sky; plane, parcel, HUD and runway lights
+    // are drawn after it and keep their brightness.
+    const grade = [0, 0.024, 0.088, 0.12][Math.min(3, st.dropsDone)]
+      + (st.phase === 'return' || st.phase === 'landed' ? 0.05 : 0);
+    if (grade > 0) {
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, `rgba(46,24,84,${grade + 0.05})`);
+      g.addColorStop(0.55, `rgba(52,28,86,${grade})`);
+      g.addColorStop(1, `rgba(40,22,74,${grade * 0.8})`);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+      if (st.phase === 'return' || st.phase === 'landed') {
+        drawRunwayLights(st, { s: RUNWAY_S, x: 0, r: 265 });
+      }
     }
     drawPlane(st);
     drawLead(st);
@@ -951,7 +1015,7 @@ export function createRenderer(canvas) {
     ctx.fillRect(0, 0, W, H);
     bigTitle([
       ['MOCHI DROP RUN', 86, '#fff6e8'],
-      ['Lead the ring. Drop low ×2 — 6 routes · 18 islands', 29, '#ffd9a8', 700],
+      ['Drop low ×2 — lead the ring', 29, '#ffd9a8', 700],
     ], 128);
     panel(W / 2 - 330, 470, 660, 158, 0.66);
     ctx.textAlign = 'center';
