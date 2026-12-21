@@ -50,7 +50,8 @@ export function createRenderer(canvas) {
   // Chase geometry: camera behind/above the tail, world receding to the
   // horizon. Ground ahead sits above the plane in frame; near ground
   // sweeps past below it. Plane anchor is lower-third (PLANE_Y).
-  const PLANE_Y = 508;
+  const PLANE_Y = 536;
+  const PLANE_X = W / 2 - 168;
   function project(st, s, x, alt) {
     const dz = s - st.plane.s;
     const scale = 880 / (Math.max(dz, -160) + 430);
@@ -289,7 +290,7 @@ export function createRenderer(canvas) {
   function drawZone(st, zone, active, done) {
     const c = project(st, zone.s, zone.x, 0);
     if (c.dz < -170 || c.dz > 3200) return;
-    const rx = Math.min(112, Math.max(8, 46 * c.scale * 1.38));
+    const rx = Math.min(150, Math.max(8, 46 * c.scale * 1.38));
     const ry = rx * 0.3;
     if (active) {
       const pulse = 1 + Math.sin(st.time * 3.2) * 0.07;
@@ -297,9 +298,9 @@ export function createRenderer(canvas) {
       const top = project(st, zone.s, zone.x, 120);
       const pillar = ctx.createLinearGradient(0, top.y, 0, c.y);
       pillar.addColorStop(0, 'rgba(255,205,110,0)');
-      pillar.addColorStop(1, 'rgba(255,205,110,0.22)');
+      pillar.addColorStop(1, 'rgba(255,205,110,0.20)');
       ctx.fillStyle = pillar;
-      ctx.fillRect(c.x - rx * 0.2, top.y, rx * 0.4, c.y - top.y);
+      ctx.fillRect(c.x - rx * 0.26, top.y, rx * 0.52, c.y - top.y);
       ctx.save();
       ctx.shadowColor = '#ffcf6e'; ctx.shadowBlur = 30;
       ctx.strokeStyle = '#ffd873';
@@ -337,13 +338,13 @@ export function createRenderer(canvas) {
     if (!st.leadFromParcel && st.parcelsLeft <= 0) return;
     const r = ROUTES[st.route];
     const p = project(st, st.lead.s, st.lead.x, 0);
-    const rx = Math.min(92, Math.max(12, 34 * p.scale * 1.38)), ry = rx * 0.32;
+    const rx = Math.min(128, Math.max(12, 34 * p.scale * 1.38)), ry = rx * 0.32;
     const good = st.leadDist <= 80;
     // predicted arc: belly (or the falling parcel) -> lead ring, thick
     // high-contrast dashes, the one focal line in the frame
     const pts = (st.leadPath || []).map((q) => project(st, q.s, q.x, q.alt));
     if (pts.length > 1) {
-      const start = st.leadFromParcel ? pts[0] : { x: W / 2, y: PLANE_Y + 34 };
+      const start = st.leadFromParcel ? pts[0] : { x: PLANE_X, y: PLANE_Y + 22 };
       const line = [start, ...pts.slice(st.leadFromParcel ? 1 : 0)];
       for (const [col, wdt] of [['rgba(16,22,52,0.85)', 9], [good ? '#8dffab' : '#7deaff', 5.4]]) {
         ctx.strokeStyle = col; ctx.lineWidth = wdt; ctx.lineCap = 'round';
@@ -371,7 +372,7 @@ export function createRenderer(canvas) {
       ctx.font = '900 19px system-ui, sans-serif'; ctx.textAlign = 'center';
       ctx.fillStyle = '#dff4ff';
       ctx.shadowColor = 'rgba(16,22,52,0.95)'; ctx.shadowBlur = 6;
-      ctx.fillText(`WIND ${Math.abs(r.wind).toFixed(1)}`, mid.x, mid.y - 44);
+      ctx.fillText(`WIND ${Math.abs(r.wind).toFixed(1)}`, mid.x + dir * (alen / 2 + 44), mid.y - 20);
       ctx.shadowBlur = 0;
     }
     // lead ring over gold target ring: overlap/offset is the decision
@@ -396,9 +397,9 @@ export function createRenderer(canvas) {
     const label = good ? 'LEAD \u2713' : 'LEAD';
     const lw = ctx.measureText(label).width + 20;
     ctx.fillStyle = 'rgba(18,24,52,0.9)';
-    ctx.beginPath(); ctx.roundRect(p.x - rx - 44 - lw / 2, p.y - 15, lw, 29, 14); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(p.x - rx - 60 - lw / 2, p.y - 15, lw, 29, 14); ctx.fill();
     ctx.fillStyle = good ? '#baffce' : '#d6f8ff';
-    ctx.fillText(label, p.x - rx - 44, p.y + 6);
+    ctx.fillText(label, p.x - rx - 60, p.y + 6);
   }
 
   function drawParcel(st, p) {
@@ -443,13 +444,19 @@ export function createRenderer(canvas) {
       ctx.shadowBlur = 18;
       for (let i = 0; i < 6; i++) {
         const a0 = Math.PI + (i / 6) * Math.PI, a1 = Math.PI + ((i + 1) / 6) * Math.PI;
-        ctx.fillStyle = i % 2 ? '#fff6e2' : '#ff8a5c';
+        ctx.fillStyle = i % 2 ? '#fffdf6' : '#ffa26e';
         ctx.beginPath();
         ctx.moveTo(pr.x, cy + ch * 0.46);
         ctx.ellipse(pr.x, cy + ch * 0.46, cw / 2, ch, 0, a0, a1);
         ctx.closePath(); ctx.fill();
       }
       ctx.restore();
+      // thin dark outline so the canopy edge survives the light pillar
+      ctx.strokeStyle = 'rgba(96,42,64,0.6)';
+      ctx.lineWidth = Math.max(1.4, size * 0.07);
+      ctx.beginPath();
+      ctx.ellipse(pr.x, cy + ch * 0.46, cw / 2, ch, 0, Math.PI, Math.PI * 2);
+      ctx.stroke();
       ctx.strokeStyle = 'rgba(255,214,170,0.95)';
       ctx.lineWidth = Math.max(1.4, size * 0.1);
       ctx.beginPath();
@@ -503,7 +510,8 @@ export function createRenderer(canvas) {
     // small far end at top-centre; wings sweep back toward the viewer;
     // the pink fin + stabiliser are nearest the camera at the bottom.
     ctx.save();
-    ctx.translate(W / 2, PLANE_Y + Math.sin(st.time * 1.6) * 3 - pl.pitchVis * 14);
+    ctx.translate(PLANE_X, PLANE_Y + Math.sin(st.time * 1.6) * 3 - pl.pitchVis * 14);
+    ctx.scale(0.68, 0.68);
     ctx.rotate(pl.bank * 0.3);
 
     // main wing, swept: roots forward (up-frame), tips back toward camera
@@ -679,10 +687,10 @@ export function createRenderer(canvas) {
       const zone = r.zones[st.zoneIndex];
       const dist = Math.max(0, Math.round(zone.s - pl.s));
       const inWindow = st.leadDist <= 80;
-      ctx.font = '900 40px system-ui, sans-serif';
+      ctx.font = `900 ${inWindow ? 34 : 40}px system-ui, sans-serif`;
       ctx.fillStyle = inWindow ? '#8dffab' : '#fff3df';
       ctx.shadowColor = 'rgba(30,10,40,0.9)'; ctx.shadowBlur = 10;
-      ctx.fillText(inWindow ? 'DROP WINDOW!' : `${dist}m TO DROP ZONE`, W / 2, 52);
+      ctx.fillText(inWindow ? 'DROP WINDOW — RELEASE NOW' : `${dist}m TO DROP ZONE`, W / 2, 52);
       if (pl.alt < LOW_PASS_ALT && st.parcelsLeft > 0) {
         ctx.font = '900 27px system-ui, sans-serif';
         ctx.fillStyle = '#ffe08a';
@@ -702,12 +710,14 @@ export function createRenderer(canvas) {
     ctx.beginPath(); ctx.rect(W / 2 - 230, 96, 460, 30); ctx.clip();
     ctx.font = '800 16px system-ui, sans-serif';
     for (let d = -60; d <= 60; d += 15) {
-      const hdg = ((Math.round(st.heading / 15) * 15 + d) % 360 + 360) % 360;
-      const x = W / 2 + d * 3.6 - ((st.heading % 15) * 3.6);
+      const tick = Math.round(st.heading / 15) * 15 + d;
+      const hdg = ((tick % 360) + 360) % 360;
+      // ▼ at centre reads exactly st.heading: tick offset from heading
+      const x = W / 2 + (tick - st.heading) * 3.4;
       ctx.strokeStyle = 'rgba(255,240,220,0.75)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(x, 100); ctx.lineTo(x, 110); ctx.stroke();
       ctx.fillStyle = 'rgba(255,240,220,0.92)';
-      ctx.fillText(String(hdg).padStart(3, '0'), x, 124);
+      if (x > W / 2 - 204 && x < W / 2 + 204) ctx.fillText(String(hdg).padStart(3, '0'), x, 124);
     }
     ctx.restore();
     ctx.fillStyle = '#ffe08a';
@@ -785,6 +795,103 @@ export function createRenderer(canvas) {
     }
   }
 
+
+  // Foreground coast: seeded islets/reefs streaking past at the frame
+  // edges so the lower half is terrain, not empty sea. Pure scenery,
+  // deterministic from distance travelled.
+  function drawForeground(st) {
+    const r = ROUTES[st.route];
+    const base = Math.floor(st.plane.s / 420);
+    for (let i = -1; i < 5; i++) {
+      const idx = base + i;
+      const rnd = seeded(idx * 977 + st.route * 61 + 5);
+      const side = idx % 2 === 0 ? -1 : 1;
+      const isl = {
+        s: idx * 420 + rnd() * 180,
+        x: side * (360 + rnd() * 220),
+        r: 120 + rnd() * 110,
+      };
+      drawIsland(st, isl, 300 + Math.abs(idx) % 40, false);
+    }
+    // near shore wedges sweeping in at the bottom corners
+    for (const side of [-1, 1]) {
+      const off = ((st.plane.s * 0.9) % 520);
+      ctx.fillStyle = mix(r.land, '#1c2c50', 0.35);
+      ctx.beginPath();
+      ctx.moveTo(side < 0 ? 0 : W, H);
+      ctx.lineTo(side < 0 ? 0 : W, H - 120 - (side < 0 ? off * 0.05 : 26));
+      ctx.quadraticCurveTo(W / 2 + side * 330, H - 64, W / 2 + side * 470, H);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = mix(r.sand, '#1c2c50', 0.3);
+      ctx.beginPath();
+      ctx.moveTo(side < 0 ? 0 : W, H - 118 - (side < 0 ? off * 0.05 : 26));
+      ctx.quadraticCurveTo(W / 2 + side * 330, H - 62, W / 2 + side * 470, H - 4);
+      ctx.lineTo(W / 2 + side * 470, H);
+      ctx.quadraticCurveTo(W / 2 + side * 320, H - 46, side < 0 ? 0 : W, H - 96);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+
+  // Minimal side instruments: left vertical ALT/SPD tapes, right route
+  // mini-map (three islands + home strip, progress dots). Thumb-sized,
+  // edges only — the centre belongs to island, parcel and rings.
+  function drawSideHUD(st) {
+    if (st.screen !== 'fly') return;
+    const r = ROUTES[st.route];
+    const pl = st.plane;
+    panel(18, 196, 64, 330, 0.5);
+    ctx.textAlign = 'center';
+    for (const [label, frac, val, y0] of [
+      ['ALT', Math.min(1, pl.alt / 160), `${Math.round(pl.alt)}m`, 224],
+      ['SPD', Math.min(1, pl.speed / 54), `${Math.round(pl.speed * 3.6)}`, 392],
+    ]) {
+      ctx.font = '800 13px system-ui, sans-serif';
+      ctx.fillStyle = 'rgba(255,214,180,0.9)';
+      ctx.fillText(label, 50, y0);
+      ctx.fillStyle = 'rgba(255,240,220,0.18)';
+      ctx.fillRect(44, y0 + 10, 12, 96);
+      ctx.fillStyle = label === 'ALT' && pl.alt < LOW_PASS_ALT ? '#ffe08a' : '#8fd0e8';
+      ctx.fillRect(44, y0 + 10 + 96 * (1 - frac), 12, 96 * frac);
+      ctx.font = '900 16px system-ui, sans-serif';
+      ctx.fillStyle = '#fff6e8';
+      ctx.fillText(val, 50, y0 + 130);
+    }
+    // route mini-map
+    const mx = W - 118, my = 196, mw = 100, mh = 196;
+    panel(mx, my, mw, mh, 0.5);
+    ctx.font = '800 12px system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(255,214,180,0.92)';
+    ctx.fillText('ROUTE', mx + mw / 2, my + 20);
+    ctx.font = '700 10.5px system-ui, sans-serif';
+    ctx.fillText('6 routes · 18 isles', mx + mw / 2, my + 36);
+    const yFor = (sv) => my + mh - 22 - (Math.max(-300, Math.min(4900, sv)) + 300) / 5200 * (mh - 70);
+    const xFor = (xv) => mx + mw / 2 + Math.max(-1, Math.min(1, xv / 300)) * 34;
+    ctx.strokeStyle = 'rgba(255,240,220,0.4)'; ctx.lineWidth = 2;
+    ctx.setLineDash([4, 5]);
+    ctx.beginPath();
+    ctx.moveTo(xFor(0), yFor(-260));
+    for (const z of r.zones) ctx.lineTo(xFor(z.x), yFor(z.s));
+    ctx.lineTo(xFor(0), yFor(RUNWAY_S));
+    ctx.stroke(); ctx.setLineDash([]);
+    r.zones.forEach((z, i) => {
+      const done = st.results[i] && st.results[i].delivered;
+      const active = st.phase === 'drop' && i === st.zoneIndex;
+      ctx.fillStyle = done ? '#7dff9e' : active ? '#ffd873' : 'rgba(255,240,220,0.75)';
+      ctx.beginPath(); ctx.arc(xFor(z.x), yFor(z.s), active ? 7 : 5.5, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(30,16,48,0.8)'; ctx.lineWidth = 1.6; ctx.stroke();
+    });
+    ctx.fillStyle = '#ffe6ae';
+    ctx.font = '900 14px system-ui, sans-serif';
+    ctx.fillText('⌂', xFor(0), yFor(RUNWAY_S) + 5);
+    // plane marker
+    const px = xFor(pl.x), py = yFor(pl.s);
+    ctx.fillStyle = '#f78fb0';
+    ctx.beginPath();
+    ctx.moveTo(px, py - 9); ctx.lineTo(px - 6, py + 6); ctx.lineTo(px, py + 2); ctx.lineTo(px + 6, py + 6);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#fff6e8'; ctx.lineWidth = 1.4; ctx.stroke();
+  }
+
   function drawWorld(st) {
     skyAndSea(st);
     const r = ROUTES[st.route];
@@ -810,6 +917,7 @@ export function createRenderer(canvas) {
         ctx.shadowBlur = 0;
       }
     }
+    drawForeground(st);
     // speed streaks at the frame edges
     ctx.strokeStyle = 'rgba(255,240,220,0.35)'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
     const sr = seeded(99);
@@ -843,7 +951,7 @@ export function createRenderer(canvas) {
     ctx.fillRect(0, 0, W, H);
     bigTitle([
       ['MOCHI DROP RUN', 86, '#fff6e8'],
-      ['Lead the ring. Land the parcel.', 31, '#ffd9a8', 700],
+      ['Lead the ring. Drop low ×2 — 6 routes · 18 islands', 29, '#ffd9a8', 700],
     ], 128);
     panel(W / 2 - 330, 470, 660, 158, 0.66);
     ctx.textAlign = 'center';
@@ -1031,6 +1139,6 @@ export function createRenderer(canvas) {
     if (st.screen === 'title') drawTitle(st);
     else if (st.screen === 'routes') drawRoutes(st);
     else if (st.screen === 'end') drawEnd(st);
-    else { drawWorld(st); drawHUD(st); }
+    else { drawWorld(st); drawSideHUD(st); drawHUD(st); }
   };
 }

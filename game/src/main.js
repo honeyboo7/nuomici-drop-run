@@ -206,7 +206,7 @@ function autopilot(dt) {
     // aim the lead ring, not the nose: offset for wind and fall time
     const lead = predictLanding(pl, r.wind);
     targetX = pl.x + (zone.x - lead.x);
-    targetAlt = 58; // inside LOW PASS, above the rooftops
+    targetAlt = st.cruiseAlt || 58; // inside LOW PASS, above the rooftops
     targetSpeed = 37;
     const dist = Math.hypot(lead.s - zone.s, lead.x - zone.x);
     const parcelAirborne = st.parcels.some((p) => !p.landed);
@@ -282,17 +282,19 @@ if (shot) {
     while (guard++ < 60 * 240) {
       autopilot(dt);
       const zone = ROUTES[0].zones[st.zoneIndex];
-      const flying = st.parcels.some((p) => !p.landed);
-      if (st.dropsDone >= 1 && !flying && zone.s - st.plane.s < 780) break;
+      const falling = st.parcels.find((p) => !p.landed && p.zone === st.zoneIndex);
+      if (st.dropsDone >= 1 && falling && falling.open >= 1 && zone.s - st.plane.s < 300) break;
       if (st.screen === 'end') break;
     }
   } else if (shot === 'wind') {
     startRun(3); // Indigo Strait: strongest crosswind, different palette
+    st.cruiseAlt = 25; // rooftop-skimming low pass, unlike the cover frame
     let guard = 0;
     while (guard++ < 60 * 240) {
       autopilot(dt);
       const zone = ROUTES[3].zones[st.zoneIndex];
-      if (zone.s - st.plane.s < 760 && st.parcelsLeft === 3 && st.leadDist > 55) break;
+      const falling = st.parcels.find((p) => !p.landed);
+      if (zone.s - st.plane.s < 95 && st.plane.alt < 34 && falling && falling.open >= 1) break;
       if (st.screen === 'end') break;
     }
   } else if (shot === 'land') {
