@@ -1,4 +1,4 @@
-# Mochi Drop Run: Lead the Ring, Drop Low ×2 — 6 Routes · 18 Islands
+# Mochi Drop Run: Drop Low ×2 — Lead the Ring
 
 ![make.fun](https://make.fun/badge/best-flight-game-20261220-1200.svg)
 ![rank](https://make.fun/badge/best-flight-game-20261220-1200/honeyboo7/nuomici-drop-run/rank.svg)
