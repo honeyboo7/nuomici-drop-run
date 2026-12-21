@@ -1,10 +1,10 @@
-# Mochi Drop Run
+# Mochi Drop Run: Lead the Ring, Drop Low ×2 — 6 Routes · 18 Islands
 
 ![make.fun](https://make.fun/badge/best-flight-game-20261220-1200.svg)
 ![rank](https://make.fun/badge/best-flight-game-20261220-1200/honeyboo7/nuomici-drop-run/rank.svg)
 ![reward](https://make.fun/badge/best-flight-game-20261220-1200/honeyboo7/nuomici-drop-run/reward.svg)
 
-**Lead the ring. Land the parcel.**
+**Lead the ring. Drop low ×2. Land home.**
 
 A dusk postal flight game. You fly a little pink mail plane over a glittering
 coast at sunset, line the dashed **lead ring** — the honest predicted landing
